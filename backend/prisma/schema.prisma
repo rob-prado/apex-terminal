@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  AGENT
+  VIEWER
+}
+
+enum SlotType {
+  VIP_LOUNGE
+  HANGAR
+  GATE
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String @id @default(uuid())
+  name         String
+  email        String @unique
+  passwordHash String @map("password_hash")
+  role         Role
+
+  @@map("users")
+}
+
+model Slot {
+  id           String        @id @default(uuid())
+  name         String
+  type         SlotType
+  startsAt     DateTime      @map("starts_at")
+  endsAt       DateTime      @map("ends_at")
+  reservations Reservation[]
+
+  @@map("slots")
+}
+
+model Passenger {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  vipTier      String?       @map("vip_tier")
+  reservations Reservation[]
+
+  @@map("passengers")
+}
+
+model Reservation {
+  id          String            @id @default(uuid())
+  passengerId String            @map("passenger_id")
+  slotId      String            @map("slot_id")
+  scheduledAt DateTime          @map("scheduled_at")
+  status      ReservationStatus @default(PENDING)
+  createdAt   DateTime          @default(now()) @map("created_at")
+
+  passenger Passenger @relation(fields: [passengerId], references: [id])
+  slot      Slot      @relation(fields: [slotId], references: [id])
+
+  @@map("reservations")
+}
