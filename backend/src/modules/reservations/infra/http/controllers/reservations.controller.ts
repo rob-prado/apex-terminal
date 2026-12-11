@@ -4,12 +4,14 @@ import {
   ConflictException,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   NotFoundException,
   Param,
   Patch,
   Post,
+  Query,
   UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
@@ -18,6 +20,7 @@ import {
   ApiBody,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -35,11 +38,25 @@ import { CancelReservationUseCase } from '../../../domain/use-cases/cancel-reser
 import { CheckInReservationUseCase } from '../../../domain/use-cases/check-in-reservation.js';
 import { ConfirmReservationUseCase } from '../../../domain/use-cases/confirm-reservation.js';
 import { CreateReservationUseCase } from '../../../domain/use-cases/create-reservation.js';
+import { ReservationsQueryService } from '../../database/prisma/queries/reservations-query.service.js';
 import { ReservationPresenter } from '../presenters/reservation-presenter.js';
 
 const createReservationBodySchema = z.object({
   passengerId: z.string().min(1, 'Passenger ID is required'),
   slotId: z.string().min(1, 'Slot ID is required'),
+});
+
+const listReservationsQuerySchema = z.object({
+  status: z
+    .enum(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED'])
+    .optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must follow YYYY-MM-DD format')
+    .optional(),
+  slotId: z.string().min(1, 'Slot ID cannot be empty').optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 const reservationIdSchema = z.string().min(1, 'Reservation ID is required');
@@ -54,6 +71,7 @@ export class ReservationsController {
     private readonly confirmReservationUseCase: ConfirmReservationUseCase,
     private readonly checkInReservationUseCase: CheckInReservationUseCase,
     private readonly cancelReservationUseCase: CancelReservationUseCase,
+    private readonly reservationsQueryService: ReservationsQueryService,
   ) {}
 
   private parseReservationId(id: string): string {
@@ -123,6 +141,62 @@ export class ReservationsController {
 
     return {
       reservation: ReservationPresenter.toHTTP(result.value.reservation),
+    };
+  }
+
+  @Get()
+  @ApiOperation({
+    summary: 'List reservations with optional status, date, slotId filters and pagination',
+  })
+  @ApiQuery({ name: 'status', required: false })
+  @ApiQuery({ name: 'date', required: false, example: '2026-12-20' })
+  @ApiQuery({ name: 'slotId', required: false })
+  @ApiQuery({ name: 'page', required: false, example: 1 })
+  @ApiQuery({ name: 'pageSize', required: false, example: 10 })
+  @ApiResponse({ status: 200, description: 'Paginated reservations list' })
+  @ApiResponse({ status: 400, description: 'Invalid query parameters' })
+  async list(@Query() query: unknown) {
+    const parsed = listReservationsQuerySchema.safeParse(query);
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: 'Validation failed',
+        errors: parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const result = await this.reservationsQueryService.findMany(parsed.data);
+
+    return {
+      reservations: result.items.map(ReservationPresenter.toDetailsHTTP),
+      meta: {
+        page: result.page,
+        pageSize: result.pageSize,
+        total: result.total,
+        totalPages: result.totalPages,
+      },
+    };
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get reservation details by ID' })
+  @ApiParam({ name: 'id', example: 'res-pending-01' })
+  @ApiResponse({ status: 200, description: 'Reservation details' })
+  @ApiResponse({ status: 404, description: 'Reservation not found' })
+  async findById(@Param('id') id: string) {
+    const reservationId = this.parseReservationId(id);
+    const reservation =
+      await this.reservationsQueryService.findByIdWithDetails(reservationId);
+
+    if (!reservation) {
+      throw new NotFoundException('Reservation not found.');
+    }
+
+    return {
+      reservation: ReservationPresenter.toDetailsHTTP(reservation),
     };
   }
 

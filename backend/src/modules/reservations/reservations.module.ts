@@ -9,16 +9,19 @@ import { CheckInReservationUseCase } from './domain/use-cases/check-in-reservati
 import { ConfirmReservationUseCase } from './domain/use-cases/confirm-reservation.js';
 import { CreateReservationUseCase } from './domain/use-cases/create-reservation.js';
 import { PrismaModule } from './infra/database/prisma/prisma.module.js';
+import { ReservationsQueryService } from './infra/database/prisma/queries/reservations-query.service.js';
 import { PrismaPassengersRepository } from './infra/database/prisma/repositories/prisma-passengers-repository.js';
 import { PrismaReservationsRepository } from './infra/database/prisma/repositories/prisma-reservations-repository.js';
 import { PrismaSlotsRepository } from './infra/database/prisma/repositories/prisma-slots-repository.js';
 import { ConsoleDomainEventDispatcher } from './infra/events/console-domain-event-dispatcher.js';
+import { CatalogController } from './infra/http/controllers/catalog.controller.js';
 import { ReservationsController } from './infra/http/controllers/reservations.controller.js';
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  controllers: [ReservationsController],
+  controllers: [ReservationsController, CatalogController],
   providers: [
+    ReservationsQueryService,
     {
       provide: ReservationsRepository,
       useClass: PrismaReservationsRepository,
