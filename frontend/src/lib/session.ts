@@ -1,9 +1,12 @@
+import 'server-only';
 import { cookies } from 'next/headers';
 import {
   decodeJwtPayload,
   SESSION_COOKIE_NAME,
   SessionPayload,
 } from './auth-token';
+
+const DEFAULT_MAX_AGE_SECONDS = 60 * 60 * 24;
 
 export interface ActiveSession extends SessionPayload {
   token: string;
@@ -30,12 +33,19 @@ export async function getSession(): Promise<ActiveSession | null> {
 
 export async function setSessionCookie(token: string): Promise<void> {
   const cookieStore = await cookies();
+  const payload = decodeJwtPayload(token);
+  const nowInSeconds = Math.floor(Date.now() / 1000);
+  const maxAge =
+    payload?.exp && payload.exp > nowInSeconds
+      ? payload.exp - nowInSeconds
+      : DEFAULT_MAX_AGE_SECONDS;
+
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 60 * 60 * 24,
+    secure: process.env.SESSION_COOKIE_SECURE === 'true',
+    maxAge,
   });
 }
 
