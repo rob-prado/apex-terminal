@@ -18,6 +18,28 @@ describe('Reservation', () => {
     expect(reservation.domainEvents).toHaveLength(0);
   });
 
+  it('should restore a persisted reservation without emitting events and allow check-in', () => {
+    const createdAt = new Date('2026-12-10T10:00:00Z');
+    const reservation = Reservation.restore(
+      {
+        passengerId: 'passenger-1',
+        slotId: 'slot-1',
+        scheduledAt: baseScheduledAt,
+        status: 'CONFIRMED',
+        createdAt,
+      },
+      'reservation-persisted-id',
+    );
+
+    expect(reservation.id).toBe('reservation-persisted-id');
+    expect(reservation.status).toBe('CONFIRMED');
+    expect(reservation.createdAt).toEqual(createdAt);
+    expect(reservation.domainEvents).toHaveLength(0);
+
+    reservation.checkIn();
+    expect(reservation.status).toBe('CHECKED_IN');
+  });
+
   it('should confirm a PENDING reservation and emit ReservationConfirmedEvent', () => {
     const reservation = Reservation.create({
       passengerId: 'passenger-1',
@@ -68,6 +90,20 @@ describe('Reservation', () => {
     });
 
     expect(() => reservation.checkIn()).toThrow(InvalidReservationStatusError);
+  });
+
+  it('should throw InvalidReservationStatusError when cancelling a CHECKED_IN reservation', () => {
+    const reservation = Reservation.create({
+      passengerId: 'passenger-1',
+      slotId: 'slot-1',
+      scheduledAt: baseScheduledAt,
+    });
+    reservation.confirm();
+    reservation.checkIn();
+
+    expect(() => reservation.cancel(new Date('2026-12-15T10:00:00Z'))).toThrow(
+      InvalidReservationStatusError,
+    );
   });
 
   it('should keep COMPLETED reservations immutable', () => {

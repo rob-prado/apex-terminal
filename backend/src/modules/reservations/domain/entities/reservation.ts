@@ -14,6 +14,11 @@ export interface CreateReservationProps {
   passengerId: string;
   slotId: string;
   scheduledAt: Date;
+  createdAt?: Date;
+}
+
+export interface RestoreReservationProps extends CreateReservationProps {
+  status: ReservationStatus;
 }
 
 const FOUR_HOURS_IN_MS = 4 * 60 * 60 * 1000;
@@ -23,15 +28,21 @@ export class Reservation {
   public readonly passengerId: string;
   public readonly slotId: string;
   public readonly scheduledAt: Date;
+  public readonly createdAt: Date;
   private _status: ReservationStatus;
   private _domainEvents: DomainEvent[] = [];
 
-  private constructor(props: CreateReservationProps, id?: string) {
+  private constructor(
+    props: CreateReservationProps,
+    status: ReservationStatus,
+    id?: string,
+  ) {
     this.id = id ?? crypto.randomUUID();
     this.passengerId = props.passengerId;
     this.slotId = props.slotId;
     this.scheduledAt = props.scheduledAt;
-    this._status = 'PENDING';
+    this.createdAt = props.createdAt ?? new Date();
+    this._status = status;
   }
 
   get status(): ReservationStatus {
@@ -84,7 +95,7 @@ export class Reservation {
   }
 
   cancel(now: Date = new Date()): void {
-    if (this._status === 'COMPLETED' || this._status === 'CANCELLED') {
+    if (this._status !== 'PENDING' && this._status !== 'CONFIRMED') {
       throw new InvalidReservationStatusError(
         `Cannot cancel reservation in ${this._status} status.`,
       );
@@ -98,6 +109,10 @@ export class Reservation {
   }
 
   static create(props: CreateReservationProps, id?: string): Reservation {
-    return new Reservation(props, id);
+    return new Reservation(props, 'PENDING', id);
+  }
+
+  static restore(props: RestoreReservationProps, id: string): Reservation {
+    return new Reservation(props, props.status, id);
   }
 }
