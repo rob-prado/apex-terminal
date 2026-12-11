@@ -45,6 +45,7 @@ model Slot {
   endsAt       DateTime      @map("ends_at")
   reservations Reservation[]
 
+  @@unique([type, name, startsAt])
   @@map("slots")
 }
 
