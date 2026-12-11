@@ -8,6 +8,7 @@ export default defineConfig({
     fileParallelism: false,
     globalSetup: ['./test/setup-test-db.ts'],
     env: {
+      JWT_SECRET: 'test-jwt-secret',
       DATABASE_URL: 'file:./test.db',
     },
   },
