@@ -3,7 +3,13 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../../../../app.module.js';
 
-describe('Read endpoints: GET /reservations, GET /reservations/:id, GET /slots, GET /passengers', () => {
+function toSaoPauloDate(isoDate: string): string {
+  const saoPauloOffsetMs = -3 * 60 * 60 * 1000;
+  const local = new Date(new Date(isoDate).getTime() + saoPauloOffsetMs);
+  return local.toISOString().slice(0, 10);
+}
+
+describe('Read endpoints & cancellation window: GET /reservations, GET /reservations/:id, GET /slots, GET /passengers', () => {
   let app: INestApplication;
   let baseUrl: string;
   let viewerToken: string;
@@ -36,17 +42,38 @@ describe('Read endpoints: GET /reservations, GET /reservations/:id, GET /slots, 
     await app.close();
   });
 
-  it('should list paginated reservations with filters as VIEWER', async () => {
-    const response = await fetch(
-      `${baseUrl}/reservations?status=PENDING&slotId=slot-vip-alpha&date=2026-12-20&page=1&pageSize=1`,
+  it('should return reservation details by id, filter by its Sao Paulo date, and return 404 when not found', async () => {
+    const foundResponse = await fetch(
+      `${baseUrl}/reservations/res-pending-01`,
       {
         headers: { Authorization: `Bearer ${viewerToken}` },
       },
     );
+    expect(foundResponse.status).toBe(200);
 
-    expect(response.status).toBe(200);
+    const foundBody = (await foundResponse.json()) as {
+      reservation: {
+        id: string;
+        scheduledAt: string;
+        passenger: { name: string };
+        slot: { name: string };
+      };
+    };
+    expect(foundBody.reservation.id).toBe('res-pending-01');
+    expect(foundBody.reservation.passenger.name).toBe('Helena Vasconcelos');
+    expect(foundBody.reservation.slot.name).toBe('Sala VIP Alpha');
 
-    const body = (await response.json()) as {
+    const seededDate = toSaoPauloDate(foundBody.reservation.scheduledAt);
+
+    const listResponse = await fetch(
+      `${baseUrl}/reservations?status=PENDING&slotId=slot-vip-alpha&date=${seededDate}&page=1&pageSize=1`,
+      {
+        headers: { Authorization: `Bearer ${viewerToken}` },
+      },
+    );
+    expect(listResponse.status).toBe(200);
+
+    const listBody = (await listResponse.json()) as {
       reservations: Array<{
         id: string;
         status: string;
@@ -61,13 +88,21 @@ describe('Read endpoints: GET /reservations, GET /reservations/:id, GET /slots, 
       };
     };
 
-    expect(body.reservations).toHaveLength(1);
-    expect(body.reservations[0].status).toBe('PENDING');
-    expect(body.reservations[0].slot.name).toBe('Sala VIP Alpha');
-    expect(body.meta.page).toBe(1);
-    expect(body.meta.pageSize).toBe(1);
-    expect(body.meta.total).toBeGreaterThanOrEqual(2);
-    expect(body.meta.totalPages).toBeGreaterThanOrEqual(2);
+    expect(listBody.reservations).toHaveLength(1);
+    expect(listBody.reservations[0].status).toBe('PENDING');
+    expect(listBody.reservations[0].slot.name).toBe('Sala VIP Alpha');
+    expect(listBody.meta.page).toBe(1);
+    expect(listBody.meta.pageSize).toBe(1);
+    expect(listBody.meta.total).toBeGreaterThanOrEqual(2);
+    expect(listBody.meta.totalPages).toBeGreaterThanOrEqual(2);
+
+    const missingResponse = await fetch(
+      `${baseUrl}/reservations/non-existent-res`,
+      {
+        headers: { Authorization: `Bearer ${viewerToken}` },
+      },
+    );
+    expect(missingResponse.status).toBe(404);
   });
 
   it('should return 400 with field errors when query params fail Zod validation', async () => {
@@ -87,36 +122,7 @@ describe('Read endpoints: GET /reservations, GET /reservations/:id, GET /slots, 
     expect(body.errors.some((err) => err.field === 'date')).toBe(true);
   });
 
-  it('should return reservation details by id and 404 when not found', async () => {
-    const foundResponse = await fetch(
-      `${baseUrl}/reservations/res-pending-01`,
-      {
-        headers: { Authorization: `Bearer ${viewerToken}` },
-      },
-    );
-    expect(foundResponse.status).toBe(200);
-
-    const foundBody = (await foundResponse.json()) as {
-      reservation: {
-        id: string;
-        passenger: { name: string };
-        slot: { name: string };
-      };
-    };
-    expect(foundBody.reservation.id).toBe('res-pending-01');
-    expect(foundBody.reservation.passenger.name).toBe('Helena Vasconcelos');
-    expect(foundBody.reservation.slot.name).toBe('Sala VIP Alpha');
-
-    const missingResponse = await fetch(
-      `${baseUrl}/reservations/non-existent-res`,
-      {
-        headers: { Authorization: `Bearer ${viewerToken}` },
-      },
-    );
-    expect(missingResponse.status).toBe(404);
-  });
-
-  it('should allow VIEWER to list slots but forbid VIEWER from listing passengers', async () => {
+  it('should allow VIEWER to list upcoming slots but forbid VIEWER from listing passengers', async () => {
     const [slotsRes, viewerPassengersRes, agentPassengersRes] =
       await Promise.all([
         fetch(`${baseUrl}/slots`, {
@@ -141,7 +147,19 @@ describe('Read endpoints: GET /reservations, GET /reservations/:id, GET /slots, 
       passengers: Array<{ id: string; name: string }>;
     };
 
-    expect(slotsBody.slots.length).toBeGreaterThanOrEqual(3);
+    expect(slotsBody.slots.length).toBeGreaterThanOrEqual(4);
     expect(passengersBody.passengers.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('should reject cancellation with 422 when reservation is within 4 hours of scheduledAt', async () => {
+    const response = await fetch(
+      `${baseUrl}/reservations/res-imminent-01`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${agentToken}` },
+      },
+    );
+
+    expect(response.status).toBe(422);
   });
 });

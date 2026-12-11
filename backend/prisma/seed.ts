@@ -3,6 +3,14 @@ import { hash } from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
+function getTomorrowDateSaoPaulo(): string {
+  const saoPauloOffsetMs = -3 * 60 * 60 * 1000;
+  const tomorrowSaoPaulo = new Date(
+    Date.now() + saoPauloOffsetMs + 24 * 60 * 60 * 1000,
+  );
+  return tomorrowSaoPaulo.toISOString().slice(0, 10);
+}
+
 async function main(): Promise<void> {
   const passwordHash = await hash('apex1234', 8);
 
@@ -71,20 +79,19 @@ async function main(): Promise<void> {
     },
   });
 
-  const primaryStart = new Date('2026-12-20T18:00:00.000Z');
-  const primaryEnd = new Date('2026-12-20T20:00:00.000Z');
-  const lateStart = new Date('2026-12-20T21:00:00.000Z');
-  const lateEnd = new Date('2026-12-20T22:00:00.000Z');
+  const tomorrowDate = getTomorrowDateSaoPaulo();
+  const primaryStart = new Date(`${tomorrowDate}T15:00:00.000-03:00`);
+  const primaryEnd = new Date(`${tomorrowDate}T17:00:00.000-03:00`);
+  const lateStart = new Date(`${tomorrowDate}T18:00:00.000-03:00`);
+  const lateEnd = new Date(`${tomorrowDate}T19:00:00.000-03:00`);
+
+  const imminentStart = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  imminentStart.setSeconds(0, 0);
+  const imminentEnd = new Date(imminentStart.getTime() + 60 * 60 * 1000);
 
   await prisma.slot.upsert({
-    where: {
-      type_name_startsAt: {
-        type: 'VIP_LOUNGE',
-        name: 'Sala VIP Alpha',
-        startsAt: primaryStart,
-      },
-    },
-    update: {},
+    where: { id: 'slot-vip-alpha' },
+    update: { startsAt: primaryStart, endsAt: primaryEnd },
     create: {
       id: 'slot-vip-alpha',
       name: 'Sala VIP Alpha',
@@ -95,14 +102,8 @@ async function main(): Promise<void> {
   });
 
   await prisma.slot.upsert({
-    where: {
-      type_name_startsAt: {
-        type: 'HANGAR',
-        name: 'Hangar 01',
-        startsAt: primaryStart,
-      },
-    },
-    update: {},
+    where: { id: 'slot-hangar-01' },
+    update: { startsAt: primaryStart, endsAt: primaryEnd },
     create: {
       id: 'slot-hangar-01',
       name: 'Hangar 01',
@@ -113,14 +114,8 @@ async function main(): Promise<void> {
   });
 
   await prisma.slot.upsert({
-    where: {
-      type_name_startsAt: {
-        type: 'GATE',
-        name: 'Gate 02',
-        startsAt: lateStart,
-      },
-    },
-    update: {},
+    where: { id: 'slot-gate-02' },
+    update: { startsAt: lateStart, endsAt: lateEnd },
     create: {
       id: 'slot-gate-02',
       name: 'Gate 02',
@@ -130,9 +125,21 @@ async function main(): Promise<void> {
     },
   });
 
+  await prisma.slot.upsert({
+    where: { id: 'slot-vip-imminent' },
+    update: { startsAt: imminentStart, endsAt: imminentEnd },
+    create: {
+      id: 'slot-vip-imminent',
+      name: 'Sala VIP Express',
+      type: 'VIP_LOUNGE',
+      startsAt: imminentStart,
+      endsAt: imminentEnd,
+    },
+  });
+
   await prisma.reservation.upsert({
     where: { id: 'res-pending-01' },
-    update: {},
+    update: { scheduledAt: primaryStart, status: 'PENDING' },
     create: {
       id: 'res-pending-01',
       passengerId: 'passenger-helena',
@@ -144,7 +151,7 @@ async function main(): Promise<void> {
 
   await prisma.reservation.upsert({
     where: { id: 'res-pending-02' },
-    update: {},
+    update: { scheduledAt: primaryStart, status: 'PENDING' },
     create: {
       id: 'res-pending-02',
       passengerId: 'passenger-carlos',
@@ -156,12 +163,24 @@ async function main(): Promise<void> {
 
   await prisma.reservation.upsert({
     where: { id: 'res-confirmed-01' },
-    update: {},
+    update: { scheduledAt: primaryStart, status: 'CONFIRMED' },
     create: {
       id: 'res-confirmed-01',
       passengerId: 'passenger-helena',
       slotId: 'slot-hangar-01',
       scheduledAt: primaryStart,
+      status: 'CONFIRMED',
+    },
+  });
+
+  await prisma.reservation.upsert({
+    where: { id: 'res-imminent-01' },
+    update: { scheduledAt: imminentStart, status: 'CONFIRMED' },
+    create: {
+      id: 'res-imminent-01',
+      passengerId: 'passenger-carlos',
+      slotId: 'slot-vip-imminent',
+      scheduledAt: imminentStart,
       status: 'CONFIRMED',
     },
   });

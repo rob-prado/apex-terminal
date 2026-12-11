@@ -5,7 +5,11 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
+    fileParallelism: false,
     globalSetup: ['./test/setup-test-db.ts'],
+    env: {
+      DATABASE_URL: 'file:./test.db',
+    },
   },
   plugins: [
     swc.vite({
