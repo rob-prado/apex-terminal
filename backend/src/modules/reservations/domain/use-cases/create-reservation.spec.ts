@@ -86,13 +86,14 @@ describe('CreateReservationUseCase', () => {
     expect(result.value).toBeInstanceOf(PassengerNotFoundError);
   });
 
-  it('should return SlotNotAvailableError when slot already has a CONFIRMED reservation', async () => {
+  it('should return SlotNotAvailableError when slot already has an occupied reservation', async () => {
     const existing = Reservation.create({
       passengerId: 'passenger-1',
       slotId: 'slot-1',
       scheduledAt: new Date('2026-12-15T18:00:00Z'),
     });
     existing.confirm();
+    existing.checkIn();
     await reservationsRepository.create(existing);
 
     const result = await sut.execute({

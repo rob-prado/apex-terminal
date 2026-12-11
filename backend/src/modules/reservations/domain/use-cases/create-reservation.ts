@@ -41,10 +41,9 @@ export class CreateReservationUseCase {
       return left(new PassengerNotFoundError());
     }
 
-    const hasConflict =
-      await this.reservationsRepository.hasConfirmedReservationInSlot(slot.id);
+    const occupied = await this.reservationsRepository.isSlotOccupied(slot.id);
 
-    if (hasConflict) {
+    if (occupied) {
       return left(new SlotNotAvailableError());
     }
 
