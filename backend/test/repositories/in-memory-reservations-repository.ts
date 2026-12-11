@@ -14,20 +14,26 @@ const OCCUPIED_STATUSES: ReservationStatus[] = [
 export class InMemoryReservationsRepository implements ReservationsRepository {
   public items: Reservation[] = [];
 
+  private clone(reservation: Reservation): Reservation {
+    return Reservation.restore(
+      {
+        passengerId: reservation.passengerId,
+        slotId: reservation.slotId,
+        scheduledAt: reservation.scheduledAt,
+        status: reservation.status,
+        createdAt: reservation.createdAt,
+      },
+      reservation.id,
+    );
+  }
+
   async create(reservation: Reservation): Promise<void> {
-    this.items.push(reservation);
+    this.items.push(this.clone(reservation));
   }
 
   async findById(id: string): Promise<Reservation | null> {
-    return this.items.find((item) => item.id === id) ?? null;
-  }
-
-  async save(reservation: Reservation): Promise<void> {
-    const index = this.items.findIndex((item) => item.id === reservation.id);
-
-    if (index >= 0) {
-      this.items[index] = reservation;
-    }
+    const found = this.items.find((item) => item.id === id);
+    return found ? this.clone(found) : null;
   }
 
   async saveWithExpectedStatus(
@@ -58,14 +64,8 @@ export class InMemoryReservationsRepository implements ReservationsRepository {
       }
     }
 
-    this.items[index] = reservation;
+    this.items[index] = this.clone(reservation);
     return true;
-  }
-
-  async hasConfirmedReservationInSlot(slotId: string): Promise<boolean> {
-    return this.items.some(
-      (item) => item.slotId === slotId && item.status === 'CONFIRMED',
-    );
   }
 
   async isSlotOccupied(slotId: string): Promise<boolean> {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryReservationsRepository } from '../../../../../test/repositories/in-memory-reservations-repository.js';
 import { Reservation } from '../entities/reservation.js';
 import { InvalidReservationStatusError } from '../errors/invalid-reservation-status-error.js';
@@ -58,7 +58,7 @@ describe('ConfirmReservationUseCase', () => {
     expect(eventDispatcher.dispatchedEvents).toHaveLength(0);
   });
 
-  it('should return SlotNotAvailableError when another reservation in the same slot is already CONFIRMED', async () => {
+  it('should return SlotNotAvailableError when another reservation in the same slot is already occupied', async () => {
     const confirmedReservation = Reservation.create({
       passengerId: 'passenger-1',
       slotId: 'slot-1',
@@ -100,6 +100,46 @@ describe('ConfirmReservationUseCase', () => {
 
     expect(result.isLeft()).toBe(true);
     expect(result.value).toBeInstanceOf(InvalidReservationStatusError);
+    expect(eventDispatcher.dispatchedEvents).toHaveLength(0);
+  });
+
+  it('should return InvalidReservationStatusError and not dispatch events if reservation changed concurrently', async () => {
+    const reservation = Reservation.create({
+      passengerId: 'passenger-1',
+      slotId: 'slot-1',
+      scheduledAt: new Date('2026-12-15T18:00:00Z'),
+    });
+    await reservationsRepository.create(reservation);
+
+    vi.spyOn(
+      reservationsRepository,
+      'saveWithExpectedStatus',
+    ).mockResolvedValueOnce(false);
+
+    const result = await sut.execute({ reservationId: reservation.id });
+
+    expect(result.isLeft()).toBe(true);
+    expect(result.value).toBeInstanceOf(InvalidReservationStatusError);
+    expect(eventDispatcher.dispatchedEvents).toHaveLength(0);
+  });
+
+  it('should translate concurrent database unique constraint failure into SlotNotAvailableError', async () => {
+    const reservation = Reservation.create({
+      passengerId: 'passenger-1',
+      slotId: 'slot-1',
+      scheduledAt: new Date('2026-12-15T18:00:00Z'),
+    });
+    await reservationsRepository.create(reservation);
+
+    vi.spyOn(
+      reservationsRepository,
+      'saveWithExpectedStatus',
+    ).mockRejectedValueOnce(new SlotNotAvailableError());
+
+    const result = await sut.execute({ reservationId: reservation.id });
+
+    expect(result.isLeft()).toBe(true);
+    expect(result.value).toBeInstanceOf(SlotNotAvailableError);
     expect(eventDispatcher.dispatchedEvents).toHaveLength(0);
   });
 });

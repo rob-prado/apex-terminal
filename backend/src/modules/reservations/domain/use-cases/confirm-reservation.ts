@@ -35,12 +35,11 @@ export class ConfirmReservationUseCase {
     }
 
     if (reservation.status === 'PENDING') {
-      const slotAlreadyConfirmed =
-        await this.reservationsRepository.hasConfirmedReservationInSlot(
-          reservation.slotId,
-        );
+      const occupied = await this.reservationsRepository.isSlotOccupied(
+        reservation.slotId,
+      );
 
-      if (slotAlreadyConfirmed) {
+      if (occupied) {
         return left(new SlotNotAvailableError());
       }
     }
@@ -54,7 +53,25 @@ export class ConfirmReservationUseCase {
       throw error;
     }
 
-    await this.reservationsRepository.save(reservation);
+    try {
+      const updated = await this.reservationsRepository.saveWithExpectedStatus(
+        reservation,
+        ['PENDING'],
+      );
+
+      if (!updated) {
+        return left(
+          new InvalidReservationStatusError(
+            'Reservation status changed concurrently.',
+          ),
+        );
+      }
+    } catch (error) {
+      if (error instanceof SlotNotAvailableError) {
+        return left(error);
+      }
+      throw error;
+    }
 
     for (const event of reservation.domainEvents) {
       await this.eventDispatcher.dispatch(event);
