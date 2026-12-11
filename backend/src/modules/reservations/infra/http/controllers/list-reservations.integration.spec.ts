@@ -7,6 +7,7 @@ describe('Read endpoints: GET /reservations, GET /reservations/:id, GET /slots, 
   let app: INestApplication;
   let baseUrl: string;
   let viewerToken: string;
+  let agentToken: string;
 
   async function login(email: string, password: string): Promise<string> {
     const response = await fetch(`${baseUrl}/auth/login`, {
@@ -28,6 +29,7 @@ describe('Read endpoints: GET /reservations, GET /reservations/:id, GET /slots, 
     baseUrl = await app.getUrl();
 
     viewerToken = await login('luiz@apex.aero', 'apex1234');
+    agentToken = await login('raquell@apex.aero', 'apex1234');
   });
 
   afterAll(async () => {
@@ -114,23 +116,28 @@ describe('Read endpoints: GET /reservations, GET /reservations/:id, GET /slots, 
     expect(missingResponse.status).toBe(404);
   });
 
-  it('should list terminal slots and passengers for authenticated users', async () => {
-    const [slotsRes, passengersRes] = await Promise.all([
-      fetch(`${baseUrl}/slots`, {
-        headers: { Authorization: `Bearer ${viewerToken}` },
-      }),
-      fetch(`${baseUrl}/passengers`, {
-        headers: { Authorization: `Bearer ${viewerToken}` },
-      }),
-    ]);
+  it('should allow VIEWER to list slots but forbid VIEWER from listing passengers', async () => {
+    const [slotsRes, viewerPassengersRes, agentPassengersRes] =
+      await Promise.all([
+        fetch(`${baseUrl}/slots`, {
+          headers: { Authorization: `Bearer ${viewerToken}` },
+        }),
+        fetch(`${baseUrl}/passengers`, {
+          headers: { Authorization: `Bearer ${viewerToken}` },
+        }),
+        fetch(`${baseUrl}/passengers`, {
+          headers: { Authorization: `Bearer ${agentToken}` },
+        }),
+      ]);
 
     expect(slotsRes.status).toBe(200);
-    expect(passengersRes.status).toBe(200);
+    expect(viewerPassengersRes.status).toBe(403);
+    expect(agentPassengersRes.status).toBe(200);
 
     const slotsBody = (await slotsRes.json()) as {
       slots: Array<{ id: string; isAvailable: boolean }>;
     };
-    const passengersBody = (await passengersRes.json()) as {
+    const passengersBody = (await agentPassengersRes.json()) as {
       passengers: Array<{ id: string; name: string }>;
     };
 

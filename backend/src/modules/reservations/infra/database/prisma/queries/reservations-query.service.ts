@@ -43,9 +43,11 @@ export class ReservationsQueryService {
     }
 
     if (filters.date) {
+      const startOfDay = new Date(`${filters.date}T00:00:00.000-03:00`);
+      const nextDay = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000);
       where.scheduledAt = {
-        gte: new Date(`${filters.date}T00:00:00.000Z`),
-        lte: new Date(`${filters.date}T23:59:59.999Z`),
+        gte: startOfDay,
+        lt: nextDay,
       };
     }
 
@@ -56,7 +58,7 @@ export class ReservationsQueryService {
           passenger: true,
           slot: true,
         },
-        orderBy: [{ scheduledAt: 'asc' }, { createdAt: 'desc' }],
+        orderBy: [{ scheduledAt: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
         skip: (filters.page - 1) * filters.pageSize,
         take: filters.pageSize,
       }),
@@ -86,15 +88,21 @@ export class ReservationsQueryService {
 
   async listSlots() {
     const slots = await this.prisma.slot.findMany({
+      where: {
+        startsAt: { gte: new Date() },
+      },
       include: {
-        reservations: {
-          where: {
-            status: { in: ['CONFIRMED', 'CHECKED_IN', 'COMPLETED'] },
+        _count: {
+          select: {
+            reservations: {
+              where: {
+                status: { in: ['CONFIRMED', 'CHECKED_IN', 'COMPLETED'] },
+              },
+            },
           },
-          select: { id: true },
         },
       },
-      orderBy: { startsAt: 'asc' },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     });
 
     return slots.map((slot) => ({
@@ -103,7 +111,7 @@ export class ReservationsQueryService {
       type: slot.type,
       startsAt: slot.startsAt.toISOString(),
       endsAt: slot.endsAt.toISOString(),
-      isAvailable: slot.reservations.length === 0,
+      isAvailable: slot._count.reservations === 0,
     }));
   }
 
