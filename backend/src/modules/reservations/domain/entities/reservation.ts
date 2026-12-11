@@ -1,5 +1,7 @@
 import { CancellationWindowExpiredError } from '../errors/cancellation-window-expired-error.js';
 import { InvalidReservationStatusError } from '../errors/invalid-reservation-status-error.js';
+import { DomainEvent } from '../events/domain-event.js';
+import { ReservationConfirmedEvent } from '../events/reservation-confirmed-event.js';
 
 export type ReservationStatus =
   | 'PENDING'
@@ -22,6 +24,7 @@ export class Reservation {
   public readonly slotId: string;
   public readonly scheduledAt: Date;
   private _status: ReservationStatus;
+  private _domainEvents: DomainEvent[] = [];
 
   private constructor(props: CreateReservationProps, id?: string) {
     this.id = id ?? crypto.randomUUID();
@@ -35,36 +38,35 @@ export class Reservation {
     return this._status;
   }
 
-  private isFinalStatus(): boolean {
-    return this._status === 'COMPLETED' || this._status === 'CANCELLED';
+  get domainEvents(): DomainEvent[] {
+    return this._domainEvents;
+  }
+
+  clearEvents(): void {
+    this._domainEvents = [];
   }
 
   confirm(): void {
-    if (this.isFinalStatus()) {
-      throw new InvalidReservationStatusError(
-        `Cannot confirm a ${this._status} reservation because it is immutable.`,
-      );
-    }
-
     if (this._status !== 'PENDING') {
       throw new InvalidReservationStatusError(
-        `Only PENDING reservations can be confirmed. Current status: ${this._status}.`,
+        `Cannot confirm reservation in ${this._status} status.`,
       );
     }
 
     this._status = 'CONFIRMED';
+    this._domainEvents.push(
+      new ReservationConfirmedEvent({
+        reservationId: this.id,
+        slotId: this.slotId,
+        passengerId: this.passengerId,
+      }),
+    );
   }
 
   checkIn(): void {
-    if (this.isFinalStatus()) {
-      throw new InvalidReservationStatusError(
-        `Cannot check in a ${this._status} reservation because it is immutable.`,
-      );
-    }
-
     if (this._status !== 'CONFIRMED') {
       throw new InvalidReservationStatusError(
-        `Only CONFIRMED reservations can check in. Current status: ${this._status}.`,
+        `Cannot check in reservation in ${this._status} status.`,
       );
     }
 
@@ -72,15 +74,9 @@ export class Reservation {
   }
 
   complete(): void {
-    if (this.isFinalStatus()) {
-      throw new InvalidReservationStatusError(
-        `Cannot complete a ${this._status} reservation because it is immutable.`,
-      );
-    }
-
     if (this._status !== 'CHECKED_IN') {
       throw new InvalidReservationStatusError(
-        `Only CHECKED_IN reservations can be completed. Current status: ${this._status}.`,
+        `Cannot complete reservation in ${this._status} status.`,
       );
     }
 
@@ -88,14 +84,13 @@ export class Reservation {
   }
 
   cancel(now: Date = new Date()): void {
-    if (this.isFinalStatus()) {
+    if (this._status === 'COMPLETED' || this._status === 'CANCELLED') {
       throw new InvalidReservationStatusError(
-        `Cannot cancel a ${this._status} reservation because it is immutable.`,
+        `Cannot cancel reservation in ${this._status} status.`,
       );
     }
 
-    const timeUntilScheduled = this.scheduledAt.getTime() - now.getTime();
-    if (timeUntilScheduled < FOUR_HOURS_IN_MS) {
+    if (this.scheduledAt.getTime() - now.getTime() < FOUR_HOURS_IN_MS) {
       throw new CancellationWindowExpiredError();
     }
 

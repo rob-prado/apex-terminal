@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CancellationWindowExpiredError } from '../errors/cancellation-window-expired-error.js';
 import { InvalidReservationStatusError } from '../errors/invalid-reservation-status-error.js';
+import { ReservationConfirmedEvent } from '../events/reservation-confirmed-event.js';
 import { Reservation } from './reservation.js';
 
 const baseScheduledAt = new Date('2026-12-15T18:00:00Z');
@@ -14,9 +15,10 @@ describe('Reservation', () => {
     });
 
     expect(reservation.status).toBe('PENDING');
+    expect(reservation.domainEvents).toHaveLength(0);
   });
 
-  it('should confirm a PENDING reservation', () => {
+  it('should confirm a PENDING reservation and emit ReservationConfirmedEvent', () => {
     const reservation = Reservation.create({
       passengerId: 'passenger-1',
       slotId: 'slot-1',
@@ -26,17 +28,21 @@ describe('Reservation', () => {
     reservation.confirm();
 
     expect(reservation.status).toBe('CONFIRMED');
+    expect(reservation.domainEvents).toHaveLength(1);
+    expect(reservation.domainEvents[0]).toBeInstanceOf(ReservationConfirmedEvent);
   });
 
-  it('should throw InvalidReservationStatusError when confirming an already confirmed reservation', () => {
+  it('should not emit ReservationConfirmedEvent when confirm fails', () => {
     const reservation = Reservation.create({
       passengerId: 'passenger-1',
       slotId: 'slot-1',
       scheduledAt: baseScheduledAt,
     });
     reservation.confirm();
+    reservation.clearEvents();
 
     expect(() => reservation.confirm()).toThrow(InvalidReservationStatusError);
+    expect(reservation.domainEvents).toHaveLength(0);
   });
 
   it('should check in a CONFIRMED reservation and complete it afterwards', () => {
