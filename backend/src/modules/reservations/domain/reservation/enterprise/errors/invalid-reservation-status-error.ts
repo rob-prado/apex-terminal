@@ -1,5 +1,5 @@
 export class InvalidReservationStatusError extends Error {
-  constructor(message = 'Only PENDING reservations can be confirmed.') {
+  constructor(message = 'Invalid reservation status transition.') {
     super(message);
     this.name = 'InvalidReservationStatusError';
   }
