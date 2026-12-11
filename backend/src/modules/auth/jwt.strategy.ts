@@ -3,6 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { Role } from '@prisma/client';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { AuthenticatedUser } from './decorators/current-user.decorator.js';
+import { getJwtSecret } from './jwt-secret.js';
 
 interface JwtPayload {
   sub: string;
@@ -16,7 +17,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET ?? 'apex-terminal-super-secret-key',
+      secretOrKey: getJwtSecret(),
     });
   }
 
