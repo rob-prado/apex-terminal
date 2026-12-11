@@ -34,6 +34,7 @@ export function LoginForm() {
           name="email"
           type="email"
           autoComplete="email"
+          defaultValue={state.email ?? ''}
           placeholder="robert@apex.aero"
           disabled={isPending}
           className="w-full rounded-lg border border-titanium bg-obsidian px-3.5 py-2.5 text-sm text-alabaster placeholder:text-mist/50 focus:border-gold focus:outline-none disabled:opacity-60"
@@ -78,17 +79,21 @@ export function LoginForm() {
 
       <div className="border-t border-titanium pt-4 text-xs text-mist">
         <p className="mb-1.5 font-medium text-alabaster">
-          Contas de demonstração (senha: <code className="text-gold">apex1234</code>)
+          Contas de demonstração (senha:{' '}
+          <code className="text-gold">apex1234</code>)
         </p>
         <ul className="space-y-1">
           <li>
-            <span className="font-mono text-alabaster">robert@apex.aero</span> — ADMIN
+            <span className="font-mono text-alabaster">robert@apex.aero</span> —
+            ADMIN
           </li>
           <li>
-            <span className="font-mono text-alabaster">raquell@apex.aero</span> — AGENT
+            <span className="font-mono text-alabaster">raquell@apex.aero</span>{' '}
+            — AGENT
           </li>
           <li>
-            <span className="font-mono text-alabaster">luiz@apex.aero</span> — VIEWER
+            <span className="font-mono text-alabaster">luiz@apex.aero</span> —
+            VIEWER
           </li>
         </ul>
       </div>

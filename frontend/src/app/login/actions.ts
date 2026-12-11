@@ -15,6 +15,7 @@ const loginSchema = z.object({
 });
 
 export interface LoginActionState {
+  email?: string;
   error?: string;
   fieldErrors?: {
     email?: string;
@@ -48,7 +49,7 @@ export async function loginAction(
       }
     }
 
-    return { fieldErrors };
+    return { email: rawInput.email, fieldErrors };
   }
 
   const response = await apiFetch<LoginApiResponse>('/auth/login', {
@@ -68,6 +69,7 @@ export async function loginAction(
     }
 
     return {
+      email: rawInput.email,
       error: response.message,
       fieldErrors: Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined,
     };
@@ -77,6 +79,7 @@ export async function loginAction(
 
   if (!token) {
     return {
+      email: rawInput.email,
       error: 'Resposta de autenticação inválida recebida do servidor.',
     };
   }

@@ -9,7 +9,7 @@ function buildLogoutResponse(request: NextRequest): NextResponse {
     loginUrl.searchParams.set('reason', reason);
   }
 
-  const response = NextResponse.redirect(loginUrl);
+  const response = NextResponse.redirect(loginUrl, { status: 303 });
   response.cookies.delete(SESSION_COOKIE_NAME);
   return response;
 }

@@ -74,6 +74,16 @@ export default async function ReservationsPage({
     `/reservations?${apiParams.toString()}`,
   );
 
+  if (response.ok && page > response.data.meta.totalPages) {
+    redirect(
+      buildListHref({
+        status: statusFilter,
+        date: dateFilter,
+        page: response.data.meta.totalPages,
+      }),
+    );
+  }
+
   const reservations = response.ok ? response.data.reservations : [];
   const meta = response.ok
     ? response.data.meta

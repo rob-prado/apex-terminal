@@ -2,8 +2,7 @@ import 'server-only';
 import { redirect } from 'next/navigation';
 import { getSession } from './session';
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333';
+const API_BASE_URL = process.env.API_URL ?? 'http://localhost:3333';
 
 export interface ApiFieldError {
   field: string;

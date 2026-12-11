@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import {
   decodeJwtPayload,
@@ -12,7 +13,7 @@ export interface ActiveSession extends SessionPayload {
   token: string;
 }
 
-export async function getSession(): Promise<ActiveSession | null> {
+export const getSession = cache(async (): Promise<ActiveSession | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
@@ -29,7 +30,7 @@ export async function getSession(): Promise<ActiveSession | null> {
     token,
     ...payload,
   };
-}
+});
 
 export async function setSessionCookie(token: string): Promise<void> {
   const cookieStore = await cookies();
