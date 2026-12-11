@@ -11,6 +11,9 @@ export function LoginForm() {
     initialState,
   );
 
+  const emailError = state.fieldErrors?.email;
+  const passwordError = state.fieldErrors?.password;
+
   return (
     <form action={formAction} noValidate className="space-y-5">
       {state.error && (
@@ -35,13 +38,19 @@ export function LoginForm() {
           type="email"
           autoComplete="email"
           defaultValue={state.email ?? ''}
-          placeholder="robert@apex.aero"
           disabled={isPending}
-          className="w-full rounded-lg border border-titanium bg-obsidian px-3.5 py-2.5 text-sm text-alabaster placeholder:text-mist/50 focus:border-gold focus:outline-none disabled:opacity-60"
+          aria-invalid={Boolean(emailError)}
+          aria-describedby={emailError ? 'email-error' : undefined}
+          placeholder="nome@apex.aero"
+          className={`min-h-11 w-full rounded-lg border bg-obsidian px-3.5 py-2.5 text-sm text-alabaster placeholder:text-mist/50 focus-visible:outline-none focus-visible:ring-2 disabled:opacity-60 ${
+            emailError
+              ? 'border-red-500 focus-visible:border-red-400 focus-visible:ring-red-500/40'
+              : 'border-titanium focus-visible:border-gold focus-visible:ring-gold/40'
+          }`}
         />
-        {state.fieldErrors?.email && (
-          <p className="mt-1.5 text-xs text-red-400">
-            {state.fieldErrors.email}
+        {emailError && (
+          <p id="email-error" role="alert" className="mt-1.5 text-xs text-red-400">
+            {emailError}
           </p>
         )}
       </div>
@@ -58,13 +67,19 @@ export function LoginForm() {
           name="password"
           type="password"
           autoComplete="current-password"
-          placeholder="••••••••"
           disabled={isPending}
-          className="w-full rounded-lg border border-titanium bg-obsidian px-3.5 py-2.5 text-sm text-alabaster placeholder:text-mist/50 focus:border-gold focus:outline-none disabled:opacity-60"
+          aria-invalid={Boolean(passwordError)}
+          aria-describedby={passwordError ? 'password-error' : undefined}
+          placeholder="••••••••"
+          className={`min-h-11 w-full rounded-lg border bg-obsidian px-3.5 py-2.5 text-sm text-alabaster placeholder:text-mist/50 focus-visible:outline-none focus-visible:ring-2 disabled:opacity-60 ${
+            passwordError
+              ? 'border-red-500 focus-visible:border-red-400 focus-visible:ring-red-500/40'
+              : 'border-titanium focus-visible:border-gold focus-visible:ring-gold/40'
+          }`}
         />
-        {state.fieldErrors?.password && (
-          <p className="mt-1.5 text-xs text-red-400">
-            {state.fieldErrors.password}
+        {passwordError && (
+          <p id="password-error" role="alert" className="mt-1.5 text-xs text-red-400">
+            {passwordError}
           </p>
         )}
       </div>
@@ -72,31 +87,10 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="w-full rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-obsidian transition-colors hover:bg-sand disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-11 w-full rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-obsidian transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isPending ? 'Autenticando...' : 'Entrar no Terminal'}
+        {isPending ? 'Autenticando...' : 'Entrar no terminal'}
       </button>
-
-      <div className="border-t border-titanium pt-4 text-xs text-mist">
-        <p className="mb-1.5 font-medium text-alabaster">
-          Contas de demonstração (senha:{' '}
-          <code className="text-gold">apex1234</code>)
-        </p>
-        <ul className="space-y-1">
-          <li>
-            <span className="font-mono text-alabaster">robert@apex.aero</span> —
-            ADMIN
-          </li>
-          <li>
-            <span className="font-mono text-alabaster">raquell@apex.aero</span>{' '}
-            — AGENT
-          </li>
-          <li>
-            <span className="font-mono text-alabaster">luiz@apex.aero</span> —
-            VIEWER
-          </li>
-        </ul>
-      </div>
     </form>
   );
 }

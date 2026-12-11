@@ -33,12 +33,12 @@ export function ReservationsFilters({
           id="status"
           name="status"
           defaultValue={statusFilter ?? ''}
-          className="w-full rounded-lg border border-titanium bg-obsidian px-3 py-2 text-sm text-alabaster focus:border-gold focus:outline-none"
+          className="min-h-11 w-full rounded-lg border border-titanium bg-obsidian px-3 py-2 text-sm text-alabaster focus-visible:border-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
         >
           <option value="">Todos os status</option>
           {RESERVATION_STATUSES.map((status) => (
             <option key={status} value={status}>
-              {STATUS_LABELS[status]} ({status})
+              {STATUS_LABELS[status]}
             </option>
           ))}
         </select>
@@ -56,21 +56,21 @@ export function ReservationsFilters({
           name="date"
           type="date"
           defaultValue={dateFilter ?? ''}
-          className="w-full rounded-lg border border-titanium bg-obsidian px-3 py-2 text-sm text-alabaster focus:border-gold focus:outline-none"
+          className="min-h-11 w-full rounded-lg border border-titanium bg-obsidian px-3 py-2 text-sm text-alabaster focus-visible:border-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
         />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex w-full items-center gap-2 sm:w-auto">
         <button
           type="submit"
-          className="rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-obsidian transition-colors hover:bg-sand"
+          className="min-h-11 flex-1 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-obsidian transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 sm:flex-none"
         >
           Filtrar
         </button>
         {hasFilters && (
           <Link
             href="/reservations"
-            className="rounded-lg border border-titanium px-3.5 py-2 text-sm text-mist transition-colors hover:border-mist hover:text-alabaster"
+            className="inline-flex min-h-11 items-center rounded-lg border border-titanium px-3.5 py-2 text-sm text-mist transition-colors hover:border-mist hover:text-alabaster focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
           >
             Limpar
           </Link>

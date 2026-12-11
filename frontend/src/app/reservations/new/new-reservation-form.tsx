@@ -37,9 +37,13 @@ export function NewReservationForm({
     slotId?: string;
   }>({});
 
-  const passengerError = clientErrors.passengerId ?? state.fieldErrors?.passengerId;
+  const passengerError =
+    clientErrors.passengerId ?? state.fieldErrors?.passengerId;
   const slotError = clientErrors.slotId ?? state.fieldErrors?.slotId;
   const hasAvailableData = slots.length > 0 && passengers.length > 0;
+
+  const selectedPassenger = passengers.find((p) => p.id === passengerId);
+  const selectedSlot = slots.find((s) => s.id === slotId);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const parsed = createReservationSchema.safeParse({
@@ -102,25 +106,37 @@ export function NewReservationForm({
           name="passengerId"
           value={passengerId}
           disabled={isPending || passengers.length === 0}
+          aria-invalid={Boolean(passengerError)}
+          aria-describedby={passengerError ? 'passengerId-error' : undefined}
           onChange={(event) => {
             setPassengerId(event.target.value);
             if (clientErrors.passengerId) {
               setClientErrors((prev) => ({ ...prev, passengerId: undefined }));
             }
           }}
-          className="w-full rounded-lg border border-titanium bg-obsidian px-3.5 py-2.5 text-sm text-alabaster focus:border-gold focus:outline-none disabled:opacity-60"
+          className={`min-h-11 w-full rounded-lg border bg-obsidian px-3.5 py-2.5 text-sm text-alabaster focus-visible:outline-none focus-visible:ring-2 disabled:opacity-60 ${
+            passengerError
+              ? 'border-red-500 focus-visible:border-red-400 focus-visible:ring-red-500/40'
+              : 'border-titanium focus-visible:border-gold focus-visible:ring-gold/40'
+          }`}
         >
           <option value="">Selecione um passageiro...</option>
           {passengers.map((passenger) => (
             <option key={passenger.id} value={passenger.id}>
               {passenger.name}
-              {passenger.vipTier ? ` [${passenger.vipTier}]` : ''} —{' '}
+              {passenger.vipTier ? ` · ${passenger.vipTier}` : ''} —{' '}
               {passenger.email}
             </option>
           ))}
         </select>
         {passengerError && (
-          <p className="mt-1.5 text-xs text-red-400">{passengerError}</p>
+          <p
+            id="passengerId-error"
+            role="alert"
+            className="mt-1.5 text-xs text-red-400"
+          >
+            {passengerError}
+          </p>
         )}
       </div>
 
@@ -136,13 +152,19 @@ export function NewReservationForm({
           name="slotId"
           value={slotId}
           disabled={isPending || slots.length === 0}
+          aria-invalid={Boolean(slotError)}
+          aria-describedby={slotError ? 'slotId-error' : 'slotId-hint'}
           onChange={(event) => {
             setSlotId(event.target.value);
             if (clientErrors.slotId) {
               setClientErrors((prev) => ({ ...prev, slotId: undefined }));
             }
           }}
-          className="w-full rounded-lg border border-titanium bg-obsidian px-3.5 py-2.5 text-sm text-alabaster focus:border-gold focus:outline-none disabled:opacity-60"
+          className={`min-h-11 w-full rounded-lg border bg-obsidian px-3.5 py-2.5 text-sm text-alabaster focus-visible:outline-none focus-visible:ring-2 disabled:opacity-60 ${
+            slotError
+              ? 'border-red-500 focus-visible:border-red-400 focus-visible:ring-red-500/40'
+              : 'border-titanium focus-visible:border-gold focus-visible:ring-gold/40'
+          }`}
         >
           <option value="">Selecione um slot disponível...</option>
           {slots.map((slot) => (
@@ -154,26 +176,53 @@ export function NewReservationForm({
           ))}
         </select>
         {slotError && (
-          <p className="mt-1.5 text-xs text-red-400">{slotError}</p>
+          <p id="slotId-error" role="alert" className="mt-1.5 text-xs text-red-400">
+            {slotError}
+          </p>
         )}
-        <p className="mt-1.5 text-xs text-mist">
-          A reserva será criada com status{' '}
-          <span className="font-mono text-alabaster">PENDING</span> e poderá ser
-          confirmada na tela de detalhes.
+        <p id="slotId-hint" className="mt-1.5 text-xs text-mist">
+          A reserva nasce como <strong className="text-alabaster">Pendente</strong>{' '}
+          e poderá ser confirmada na tela de detalhes.
         </p>
       </div>
+
+      {selectedPassenger && selectedSlot && (
+        <div
+          aria-live="polite"
+          className="rounded-xl border border-gold/30 bg-obsidian/80 p-4"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-gold">
+            Resumo da reserva
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-alabaster">
+              {selectedPassenger.name}
+            </span>
+            {selectedPassenger.vipTier && (
+              <span className="rounded border border-gold/40 bg-gold/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold">
+                {selectedPassenger.vipTier}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-mist">
+            {selectedSlot.name} ({formatSlotType(selectedSlot.type)}) ·{' '}
+            {formatDateSP(selectedSlot.startsAt)},{' '}
+            {formatTimeRangeSP(selectedSlot.startsAt, selectedSlot.endsAt)}
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-titanium pt-5">
         <Link
           href="/reservations"
-          className="rounded-lg border border-titanium px-4 py-2 text-sm font-medium text-mist transition-colors hover:border-mist hover:text-alabaster"
+          className="inline-flex min-h-11 items-center rounded-lg border border-titanium px-4 py-2 text-sm font-medium text-mist transition-colors hover:border-mist hover:text-alabaster focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
           Cancelar
         </Link>
         <button
           type="submit"
           disabled={isPending || !hasAvailableData}
-          className="rounded-lg bg-gold px-5 py-2 text-sm font-semibold text-obsidian transition-colors hover:bg-sand disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-11 rounded-lg bg-gold px-5 py-2 text-sm font-semibold text-obsidian transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isPending ? 'Criando reserva...' : 'Criar reserva'}
         </button>
