@@ -41,6 +41,7 @@ SESSION_COOKIE_SECURE="false"
 cd backend
 cp .env.example .env
 npm ci
+npx prisma generate
 npx prisma migrate deploy
 npx prisma db seed
 npm run start:dev
